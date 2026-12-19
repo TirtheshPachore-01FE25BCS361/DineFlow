@@ -1,0 +1,151 @@
+<!DOCTYPE html>
+<!--
+  File: views/waiter.html
+  Purpose: Waiter Dashboard HTML view (protected by requirePageRole('waiter')).
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Waiter Dashboard | DineFlow</title>
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/components.css">
+</head>
+<body data-allowed-roles="admin,waiter">
+  <header class="topbar">
+    <div class="topbar-left">
+      <span class="topbar-brand">DineFlow</span>
+      <span class="topbar-title">Waiter Dashboard</span>
+    </div>
+    <button type="button" id="logout-btn" class="btn btn-ghost btn-sm">Logout</button>
+  </header>
+
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="sidebar-label">Waiter Service</div>
+      <nav class="sidebar-nav" aria-label="Waiter navigation">
+        <button type="button" class="nav-btn active" data-tab="tables-order">Tables &amp; Orders</button>
+        <button type="button" class="nav-btn" data-tab="active-orders">Active Orders</button>
+        <button type="button" class="nav-btn" data-tab="completed-orders">Completed Orders</button>
+        <button type="button" class="nav-btn" data-tab="reservations">Reservations</button>
+      </nav>
+    </aside>
+
+    <main class="main-content">
+      <div id="waiter-alert" class="alert hidden" role="alert"></div>
+
+      <!-- TAB 1: AREA & TABLE SELECTION + ORDER BUILDER -->
+      <section id="tab-tables-order" class="tab-panel">
+        <div class="card mb-16">
+          <div class="section-header">
+            <div>
+              <h1>Select Seating Area &amp; Table</h1>
+              <p class="subtitle">Choose an available table to start an order, or click an occupied table to edit its active order.</p>
+            </div>
+            <button type="button" id="refresh-waiter-btn" class="btn btn-secondary btn-sm">Refresh</button>
+          </div>
+          <div id="area-tabs" class="area-tabs"></div>
+          <div id="tables-grid" class="tables-grid"></div>
+        </div>
+
+        <div id="order-workspace" class="grid-two-equal hidden">
+          <div class="card">
+            <h2>Menu Items</h2>
+            <p class="subtitle">Only available items are shown.</p>
+            <div class="filter-bar mb-12">
+              <select id="waiter-cat-filter"><option value="">All Categories</option></select>
+              <input type="text" id="waiter-menu-search" placeholder="Search menu...">
+            </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead><tr><th>Dish</th><th>Category</th><th>Price</th><th>Add</th></tr></thead>
+                <tbody id="waiter-menu-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2 id="selected-table-heading">Order Builder</h2>
+            <p id="selected-table-subtitle" class="subtitle"></p>
+
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead><tr><th>Item</th><th>Qty</th><th>Price</th><th>Total</th><th>Action</th></tr></thead>
+                <tbody id="order-draft-body"></tbody>
+              </table>
+            </div>
+
+            <div class="mt-16 section-header" style="margin-bottom:0;">
+              <div><strong>Subtotal: <span id="order-subtotal">₹0.00</span></strong></div>
+              <div id="new-order-actions" class="btn-row">
+                <button type="button" id="create-pending-btn" class="btn btn-secondary">Save Pending</button>
+                <button type="button" id="send-kitchen-btn" class="btn btn-primary">Send to Kitchen</button>
+              </div>
+              <div id="existing-order-actions" class="btn-row hidden">
+                <button type="button" id="existing-kitchen-btn" class="btn btn-primary btn-sm">Send to Kitchen</button>
+                <button type="button" id="existing-preparing-btn" class="btn btn-secondary btn-sm">Preparing</button>
+                <button type="button" id="existing-served-btn" class="btn btn-success btn-sm">Mark Served</button>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: ACTIVE ORDERS -->
+      <section id="tab-active-orders" class="tab-panel hidden">
+        <div class="card">
+          <div class="section-header">
+            <div>
+              <h2>Active Orders</h2>
+              <p class="subtitle">Track kitchen progress and update order status.</p>
+            </div>
+            <button type="button" id="refresh-active-btn" class="btn btn-secondary btn-sm">Refresh</button>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead><tr><th>Order #</th><th>Area &amp; Table</th><th>Items</th><th>Subtotal</th><th>Status</th><th>Update Status</th></tr></thead>
+              <tbody id="waiter-active-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: COMPLETED ORDERS -->
+      <section id="tab-completed-orders" class="tab-panel hidden">
+        <div class="card">
+          <div class="section-header">
+            <h2>Completed &amp; Billed Orders</h2>
+            <button type="button" id="refresh-completed-btn" class="btn btn-secondary btn-sm">Refresh</button>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead><tr><th>Order #</th><th>Area &amp; Table</th><th>Items</th><th>Subtotal</th><th>Status</th><th>Time</th></tr></thead>
+              <tbody id="waiter-completed-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 4: RESERVATIONS (VIEW) -->
+      <section id="tab-reservations" class="tab-panel hidden">
+        <div class="card">
+          <div class="section-header">
+            <h2>Reservations (View)</h2>
+            <button type="button" id="refresh-waiter-res-btn" class="btn btn-secondary btn-sm">Refresh</button>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead><tr><th>ID</th><th>Customer</th><th>Phone</th><th>Table</th><th>Date &amp; Time</th><th>Guests</th><th>Status</th></tr></thead>
+              <tbody id="waiter-res-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/common.js"></script>
+  <script src="/js/waiter.js"></script>
+</body>
+</html>

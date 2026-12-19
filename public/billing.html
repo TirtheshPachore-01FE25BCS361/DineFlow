@@ -1,0 +1,177 @@
+<!DOCTYPE html>
+<!--
+  File: views/billing.html
+  Purpose: Billing Dashboard HTML view with dedicated top-level #print-invoice-root
+           for crisp A4 or 80mm receipt printing using public/css/print.css.
+-->
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Billing Dashboard | DineFlow</title>
+  <link rel="stylesheet" href="/css/main.css">
+  <link rel="stylesheet" href="/css/components.css">
+  <link rel="stylesheet" href="/css/print.css">
+</head>
+<body data-allowed-roles="admin,billing">
+  <header class="topbar">
+    <div class="topbar-left">
+      <span class="topbar-brand">DineFlow</span>
+      <span class="topbar-title">Billing Dashboard</span>
+    </div>
+    <button type="button" id="logout-btn" class="btn btn-ghost btn-sm">Logout</button>
+  </header>
+
+  <div class="app-shell">
+    <aside class="sidebar">
+      <div class="sidebar-label">Billing &amp; Checkout</div>
+      <nav class="sidebar-nav" aria-label="Billing navigation">
+        <button type="button" class="nav-btn active" data-tab="checkout">Orders &amp; Checkout</button>
+        <button type="button" class="nav-btn" data-tab="bills-history">Billing History</button>
+        <button type="button" class="nav-btn" data-tab="payments-history">Payment Records</button>
+      </nav>
+    </aside>
+
+    <main class="main-content">
+      <div id="billing-alert" class="alert hidden" role="alert"></div>
+
+      <!-- TAB 1: ORDERS AWAITING BILLING -->
+      <section id="tab-checkout" class="tab-panel">
+        <div class="grid-two-equal">
+          <div class="card">
+            <div class="section-header">
+              <div>
+                <h1>Orders Awaiting Billing</h1>
+                <p class="subtitle">Select an order to calculate bill and record payment.</p>
+              </div>
+              <button type="button" id="refresh-billable-btn" class="btn btn-secondary btn-sm">Refresh</button>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr><th>Order #</th><th>Area &amp; Table</th><th>Time</th><th>Subtotal</th><th>Status</th><th>Bill</th><th>Select</th></tr>
+                </thead>
+                <tbody id="billable-orders-body"></tbody>
+              </table>
+            </div>
+          </div>
+
+          <div class="card">
+            <h2 id="bill-panel-title">Select an Order</h2>
+            <p id="bill-panel-subtitle" class="subtitle">Order items, tax, and payment options will appear here.</p>
+
+            <div id="bill-workspace" class="hidden">
+              <div class="table-responsive mb-16">
+                <table class="data-table">
+                  <thead><tr><th>Item</th><th>Qty</th><th>Unit Price</th><th>Total</th></tr></thead>
+                  <tbody id="bill-items-body"></tbody>
+                </table>
+              </div>
+
+              <form id="generate-bill-form" class="mb-16" novalidate>
+                <div class="grid-two-equal">
+                  <div class="form-group">
+                    <label for="tax-percent">Tax Rate (%)</label>
+                    <input type="number" id="tax-percent" step="0.1" min="0" max="100" value="5">
+                  </div>
+                  <div class="form-group">
+                    <label for="discount-percent">Discount (%)</label>
+                    <input type="number" id="discount-percent" step="0.1" min="0" max="100" value="0">
+                  </div>
+                </div>
+                <div class="invoice-totals mb-16">
+                  <div class="invoice-row"><span>Subtotal:</span><strong id="preview-subtotal">₹0.00</strong></div>
+                  <div class="invoice-row"><span>Tax Preview:</span><span id="preview-tax">₹0.00</span></div>
+                  <div class="invoice-row"><span>Discount Preview:</span><span id="preview-discount">-₹0.00</span></div>
+                  <div class="invoice-row grand-total"><span>Estimated Total:</span><span id="preview-total">₹0.00</span></div>
+                </div>
+                <button type="submit" class="btn btn-primary btn-full">Generate Bill</button>
+              </form>
+
+              <div id="payment-section" class="hidden">
+                <div class="invoice-totals mb-16">
+                  <div class="invoice-row"><span>Bill Number:</span><strong id="saved-bill-number"></strong></div>
+                  <div class="invoice-row"><span>Subtotal:</span><span id="saved-subtotal"></span></div>
+                  <div class="invoice-row"><span>Tax:</span><span id="saved-tax"></span></div>
+                  <div class="invoice-row"><span>Discount:</span><span id="saved-discount"></span></div>
+                  <div class="invoice-row grand-total"><span>Amount Due:</span><span id="saved-total"></span></div>
+                </div>
+
+                <form id="payment-form" novalidate>
+                  <div class="form-group">
+                    <label for="payment-method">Payment Method</label>
+                    <select id="payment-method" required>
+                      <option value="cash">Cash</option>
+                      <option value="upi">UPI</option>
+                      <option value="card">Card</option>
+                    </select>
+                  </div>
+                  <div class="btn-row">
+                    <button type="submit" class="btn btn-success">Record Payment &amp; Mark Paid</button>
+                    <button type="button" id="preview-invoice-btn" class="btn btn-secondary">Open Invoice</button>
+                  </div>
+                </form>
+              </div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 2: BILLING HISTORY -->
+      <section id="tab-bills-history" class="tab-panel hidden">
+        <div class="card">
+          <div class="section-header">
+            <h2>Billing History</h2>
+            <button type="button" id="refresh-bills-btn" class="btn btn-secondary btn-sm">Refresh</button>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr><th>Bill #</th><th>Order #</th><th>Table</th><th>Subtotal</th><th>Tax</th><th>Discount</th><th>Total</th><th>Method</th><th>Status</th><th>Invoice</th></tr>
+              </thead>
+              <tbody id="bills-history-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+
+      <!-- TAB 3: PAYMENT RECORDS -->
+      <section id="tab-payments-history" class="tab-panel hidden">
+        <div class="card">
+          <div class="section-header">
+            <h2>Payment Records</h2>
+            <button type="button" id="refresh-payments-btn" class="btn btn-secondary btn-sm">Refresh</button>
+          </div>
+          <div class="table-responsive">
+            <table class="data-table">
+              <thead>
+                <tr><th>Payment #</th><th>Bill #</th><th>Order #</th><th>Table</th><th>Method</th><th>Amount</th><th>Paid At</th></tr>
+              </thead>
+              <tbody id="payments-history-body"></tbody>
+            </table>
+          </div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+  <!-- Dedicated Top-Level Printable Invoice Overlay (Outside .app-shell for clean @media print) -->
+  <div id="print-invoice-root" class="modal-backdrop hidden">
+    <div class="modal-box">
+      <div class="modal-header invoice-toolbar no-print">
+        <h2>Invoice Preview</h2>
+        <div class="btn-row">
+          <button type="button" id="toggle-receipt-mode" class="btn btn-secondary btn-sm">Switch to 80mm Receipt</button>
+          <button type="button" id="print-invoice-btn" class="btn btn-primary btn-sm">Print Invoice</button>
+          <button type="button" id="close-invoice-modal" class="btn btn-secondary btn-sm">Back to Billing Dashboard</button>
+        </div>
+      </div>
+      <div id="invoice-content" class="invoice-sheet"></div>
+    </div>
+  </div>
+
+  <script src="/js/config.js"></script>
+  <script src="/js/common.js"></script>
+  <script src="/js/billing.js"></script>
+</body>
+</html>

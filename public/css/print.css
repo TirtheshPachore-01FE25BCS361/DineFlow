@@ -1,0 +1,84 @@
+/*
+ * File: public/css/print.css
+ * Purpose: Dedicated print stylesheet for DineFlow Billing invoices.
+ *          Ensures ONLY the invoice prints cleanly on A4 or receipt printers
+ *          without navigation bars, buttons, alerts, or extra blank pages.
+ */
+
+@page {
+  size: A4;
+  margin: 12mm;
+}
+
+@media print {
+  html,
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    width: 100% !important;
+    height: auto !important;
+    min-height: 0 !important;
+  }
+
+  /* Hide the entire dashboard shell, alerts, toasts, and buttons when printing */
+  .topbar,
+  .app-shell,
+  .toast-container,
+  .no-print,
+  #app-confirm-modal {
+    display: none !important;
+  }
+
+  /* Show only the dedicated printable invoice root at normal document flow */
+  #print-invoice-root {
+    display: block !important;
+    position: static !important;
+    width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    box-shadow: none !important;
+  }
+
+  #print-invoice-root .invoice-toolbar {
+    display: none !important;
+  }
+
+  .invoice-sheet {
+    border: none !important;
+    box-shadow: none !important;
+    border-radius: 0 !important;
+    padding: 0 !important;
+    margin: 0 auto !important;
+    width: 100% !important;
+    max-width: 100% !important;
+  }
+
+  /* Optional 80mm thermal receipt format when selected */
+  .invoice-sheet.receipt-mode {
+    max-width: 76mm !important;
+    font-size: 11px !important;
+  }
+
+  .invoice-sheet table {
+    width: 100% !important;
+    border-collapse: collapse !important;
+  }
+
+  .invoice-sheet th,
+  .invoice-sheet td {
+    padding: 6px 4px !important;
+    border-bottom: 1px solid #d4d4d8 !important;
+    color: #000000 !important;
+  }
+
+  /* Prevent table rows, totals, and footer from splitting awkwardly across pages */
+  .invoice-sheet tr,
+  .invoice-totals,
+  .invoice-footer {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+}

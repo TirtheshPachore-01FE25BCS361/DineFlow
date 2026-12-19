@@ -1,0 +1,8 @@
+{
+  "restaurantName": "DineFlow",
+  "address": "",
+  "phone": "",
+  "gstin": "",
+  "defaultTaxPercent": 5,
+  "invoiceFooter": "Thank you for dining with us!"
+}
