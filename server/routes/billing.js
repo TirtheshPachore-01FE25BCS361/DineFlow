@@ -408,4 +408,35 @@ router.post('/payments', auth.requireApiRole(['admin', 'billing']), async functi
   }
 });
 
+router.delete('/bills/:id', auth.requireApiRole(['admin', 'billing']), async function (req, res) {
+  try {
+    var billId = Number(req.params.id);
+    if (!billId) {
+      return res.status(400).json({ success: false, message: 'Valid bill ID is required.' });
+    }
+
+    var bill = await models.Bill.findOne({ id: billId });
+    if (!bill) return res.status(404).json({ success: false, message: 'Bill not found.' });
+
+    var wasPaid = bill.payment_status === 'paid';
+    await models.Payment.deleteMany({ bill_id: billId });
+    await models.Bill.deleteOne({ id: billId });
+
+    if (wasPaid) {
+      await models.Order.updateOne(
+        { id: bill.order_id, status: 'billed' },
+        { $set: { status: 'cancelled' } }
+      );
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Bill INV-' + String(billId).padStart(4, '0') + ' deleted successfully.'
+    });
+  } catch (err) {
+    console.error('Error deleting bill:', err.message);
+    res.status(500).json({ success: false, message: 'Failed to delete bill.' });
+  }
+});
+
 module.exports = router;

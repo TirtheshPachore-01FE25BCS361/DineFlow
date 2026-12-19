@@ -290,6 +290,45 @@ router.patch('/staff/:id/status', async function (req, res) {
   }
 });
 
+router.delete('/staff/:id', async function (req, res) {
+  try {
+    var staffId = Number(req.params.id);
+    if (!staffId) {
+      return res.status(400).json({ success: false, message: 'Valid staff ID is required.' });
+    }
+    if (staffId === req.currentUser.id) {
+      return res.status(400).json({
+        success: false,
+        message: 'You cannot delete your own currently logged-in account.'
+      });
+    }
+
+    var user = await models.User.findOne({ id: staffId });
+    if (!user) return res.status(404).json({ success: false, message: 'Staff account not found.' });
+
+    if (user.role === 'admin' && user.is_active) {
+      var otherAdmins = await models.User.countDocuments({ role: 'admin', is_active: true, id: { $ne: staffId } });
+      if (otherAdmins === 0) {
+        return res.status(400).json({
+          success: false,
+          message: 'At least one active Admin account must remain.'
+        });
+      }
+    }
+
+    await auth.destroyUserSessions(staffId);
+    await models.User.deleteOne({ id: staffId });
+
+    res.status(200).json({
+      success: true,
+      message: 'Staff account deleted successfully.'
+    });
+  } catch (err) {
+    console.error('Error deleting staff account:', err.message);
+    res.status(500).json({ success: false, message: 'Failed to delete staff account.' });
+  }
+});
+
 // 3. FOOD CATEGORY MANAGEMENT
 router.get('/categories', async function (req, res) {
   try {

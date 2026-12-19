@@ -104,7 +104,7 @@ function loadStaffList() {
         ? '<span class="badge badge-active">Active</span>'
         : '<span class="badge badge-inactive">Inactive</span>';
       var toggleBtn = active
-        ? '<button type="button" class="btn btn-danger btn-sm" onclick="toggleStaffStatus(' + u.id + ', false)">Deactivate</button>'
+        ? '<button type="button" class="btn btn-secondary btn-sm" onclick="toggleStaffStatus(' + u.id + ', false)">Deactivate</button>'
         : '<button type="button" class="btn btn-success btn-sm" onclick="toggleStaffStatus(' + u.id + ', true)">Activate</button>';
 
       html +=
@@ -118,6 +118,7 @@ function loadStaffList() {
         '<button type="button" class="btn btn-secondary btn-sm" onclick="startEditStaff(' + u.id + ')">Edit</button>' +
         '<button type="button" class="btn btn-secondary btn-sm" onclick="openPasswordPanel(' + u.id + ')">Password</button>' +
         toggleBtn +
+        '<button type="button" class="btn btn-danger btn-sm" onclick="deleteStaff(' + u.id + ')">Delete</button>' +
         '</div></td>' +
         '</tr>';
     }
@@ -180,6 +181,25 @@ function toggleStaffStatus(id, nextActive) {
           loadOverview();
         }
       );
+    }
+  );
+}
+
+function deleteStaff(id) {
+  DineFlow.confirmAction(
+    'Delete Staff Account',
+    'Are you sure you want to permanently delete this staff account? This cannot be undone.',
+    function () {
+      DineFlow.api('/api/admin/staff/' + id, { method: 'DELETE' }, function (err, res) {
+        if (err || !res.success) {
+          DineFlow.notify(alertBox, err || res.message, 'error');
+          return;
+        }
+        DineFlow.notify(alertBox, res.message, 'success');
+        if (Number(staffIdInput.value) === id) resetStaffForm();
+        loadStaffList();
+        loadOverview();
+      });
     }
   );
 }

@@ -228,11 +228,39 @@ function loadBillingHistory() {
         '<td><strong>' + DineFlow.formatMoney(b.total_amount) + '</strong></td>' +
         '<td>' + DineFlow.escapeHtml(b.payment_method ? b.payment_method.toUpperCase() : '-') + '</td>' +
         '<td><span class="badge badge-' + DineFlow.escapeHtml(b.payment_status) + '">' + DineFlow.escapeHtml(b.payment_status) + '</span></td>' +
-        '<td><button type="button" class="btn btn-secondary btn-sm" onclick="openInvoiceModal(' + b.id + ')">Invoice</button></td>' +
+        '<td><div class="btn-row">' +
+        '<button type="button" class="btn btn-secondary btn-sm" onclick="openInvoiceModal(' + b.id + ')">Invoice</button>' +
+        '<button type="button" class="btn btn-danger btn-sm" onclick="deleteBill(' + b.id + ')">Delete</button>' +
+        '</div></td>' +
         '</tr>';
     }
     body.innerHTML = html;
   });
+}
+
+function deleteBill(billId) {
+  DineFlow.confirmAction(
+    'Delete Bill',
+    'Are you sure you want to delete bill INV-' + String(billId).padStart(4, '0') + '? Any linked payment record will also be removed.',
+    function () {
+      DineFlow.api('/api/billing/bills/' + billId, { method: 'DELETE' }, function (err, res) {
+        if (err || !res.success) {
+          DineFlow.notify(alertBox, err || res.message, 'error');
+          return;
+        }
+        DineFlow.notify(alertBox, res.message, 'success');
+        if (currentBillId === billId) {
+          currentBillId = null;
+          selectedOrderData = null;
+          document.getElementById('bill-workspace').classList.add('hidden');
+          document.getElementById('bill-panel-title').textContent = 'Select an Order';
+          document.getElementById('bill-panel-subtitle').textContent = 'Order items, tax, and payment options will appear here.';
+        }
+        loadBillingHistory();
+        loadBillableOrders();
+      });
+    }
+  );
 }
 
 function loadPaymentHistory() {
