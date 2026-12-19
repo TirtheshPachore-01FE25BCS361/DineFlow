@@ -3,4 +3,5 @@ node_modules/
 server/.env
 .vercel
 public/.vercel
+public/.gitignore
 *.log

@@ -11,7 +11,7 @@
     window.location.hostname === '127.0.0.1';
 
   // Update RENDER_API_URL below after deploying your backend service on Render
-  var RENDER_API_URL = 'https://dineflow-api.onrender.com';
+  var RENDER_API_URL = 'https://dineflow-ll1w.onrender.com';
 
   var apiBase = isLocal ? '' : RENDER_API_URL.replace(/\/+$/, '');
 
