@@ -426,7 +426,6 @@ var menuIdInput = document.getElementById('menu-id');
 var menuCategorySelect = document.getElementById('menu-category');
 var menuNameInput = document.getElementById('menu-name');
 var menuPriceInput = document.getElementById('menu-price');
-var menuVegCheckbox = document.getElementById('menu-veg');
 var menuAvailCheckbox = document.getElementById('menu-available');
 var menuFormTitle = document.getElementById('menu-form-title');
 var menuSubmitBtn = document.getElementById('menu-submit-btn');
@@ -438,7 +437,6 @@ var menuFilterCat = document.getElementById('menu-filter-cat');
 function resetMenuForm() {
   menuIdInput.value = '';
   menuForm.reset();
-  menuVegCheckbox.checked = true;
   menuAvailCheckbox.checked = true;
   menuFormTitle.textContent = 'Add Menu Item';
   menuSubmitBtn.textContent = 'Add Menu Item';
@@ -458,20 +456,17 @@ function renderMenuTable() {
   }
 
   if (menuRecords.length === 0) {
-    menuTableBody.innerHTML = DineFlow.emptyTableRow(7, 'Your menu is currently empty.', 'Add dishes on the left to build your restaurant menu.');
+    menuTableBody.innerHTML = DineFlow.emptyTableRow(6, 'Your menu is currently empty.', 'Add dishes on the left to build your restaurant menu.');
     return;
   }
   if (filtered.length === 0) {
-    menuTableBody.innerHTML = DineFlow.emptyTableRow(7, 'No matching menu items found.', 'Try clearing your search or category filter.');
+    menuTableBody.innerHTML = DineFlow.emptyTableRow(6, 'No matching menu items found.', 'Try clearing your search or category filter.');
     return;
   }
 
   var html = '';
   for (var j = 0; j < filtered.length; j++) {
     var m = filtered[j];
-    var vegBadge = m.is_veg
-      ? '<span class="badge badge-active">Veg</span>'
-      : '<span class="badge badge-inactive">Non-Veg</span>';
     var availBadge = m.is_available
       ? '<span class="badge badge-active">Available</span>'
       : '<span class="badge badge-inactive">Unavailable</span>';
@@ -481,7 +476,6 @@ function renderMenuTable() {
       '<td>' + m.id + '</td>' +
       '<td>' + DineFlow.escapeHtml(m.name) + '</td>' +
       '<td>' + DineFlow.escapeHtml(m.category_name) + '</td>' +
-      '<td>' + vegBadge + '</td>' +
       '<td>' + DineFlow.formatMoney(m.price) + '</td>' +
       '<td>' + availBadge + '</td>' +
       '<td><div class="btn-row">' +
@@ -494,7 +488,7 @@ function renderMenuTable() {
 }
 
 function loadMenuItems() {
-  menuTableBody.innerHTML = '<tr><td colspan="7" class="text-muted">Loading menu items...</td></tr>';
+  menuTableBody.innerHTML = '<tr><td colspan="6" class="text-muted">Loading menu items...</td></tr>';
   DineFlow.api('/api/admin/menu', null, function (err, res) {
     if (err || !res.success) {
       DineFlow.notify(alertBox, err || res.message, 'error');
@@ -513,7 +507,6 @@ function startEditMenu(id) {
       menuCategorySelect.value = m.category_id;
       menuNameInput.value = m.name;
       menuPriceInput.value = Number(m.price).toFixed(2);
-      menuVegCheckbox.checked = Boolean(m.is_veg);
       menuAvailCheckbox.checked = Boolean(m.is_available);
       menuFormTitle.textContent = 'Edit Menu Item #' + m.id;
       menuSubmitBtn.textContent = 'Save Changes';
@@ -567,7 +560,6 @@ menuForm.addEventListener('submit', function (event) {
         category_id: Number(categoryId),
         name: name,
         price: price,
-        is_veg: menuVegCheckbox.checked,
         is_available: menuAvailCheckbox.checked
       })
     },

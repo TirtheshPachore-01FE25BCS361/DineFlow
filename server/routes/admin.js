@@ -456,7 +456,6 @@ router.put('/menu/:id', async function (req, res) {
     var categoryId = Number(req.body.category_id);
     var name = req.body.name ? String(req.body.name).trim() : '';
     var price = Number(req.body.price);
-    var isVeg = Boolean(req.body.is_veg);
     var isAvailable = Boolean(req.body.is_available);
 
     if (!itemId || !categoryId || !name || isNaN(price) || price < 0) {
@@ -466,9 +465,19 @@ router.put('/menu/:id', async function (req, res) {
       });
     }
 
+    var setFields = {
+      category_id: categoryId,
+      name: name,
+      price: helpers.roundMoney(price),
+      is_available: isAvailable
+    };
+    if (req.body.is_veg !== undefined) {
+      setFields.is_veg = Boolean(req.body.is_veg);
+    }
+
     var upd = await models.MenuItem.updateOne(
       { id: itemId },
-      { $set: { category_id: categoryId, name: name, price: helpers.roundMoney(price), is_available: isAvailable, is_veg: isVeg } }
+      { $set: setFields }
     );
     if (upd.matchedCount === 0) return res.status(404).json({ success: false, message: 'Menu item not found.' });
 
