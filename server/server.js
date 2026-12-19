@@ -32,6 +32,10 @@ var allowedOrigins = (process.env.CORS_ORIGIN || '')
   .map(function (s) { return s.trim(); })
   .filter(Boolean);
 
+['https://dineflow-desk.vercel.app', 'https://public-rust-three-32.vercel.app'].forEach(function (u) {
+  if (allowedOrigins.indexOf(u) === -1) allowedOrigins.push(u);
+});
+
 app.use(cors({
   origin: function (origin, callback) {
     if (!origin || allowedOrigins.length === 0 || allowedOrigins.indexOf(origin) !== -1) {
