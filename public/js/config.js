@@ -10,8 +10,8 @@
     window.location.hostname === 'localhost' ||
     window.location.hostname === '127.0.0.1';
 
-  // Update RENDER_API_URL below after deploying your backend service on Render
-  var RENDER_API_URL = 'https://dineflow-ll1w.onrender.com';
+  // On Vercel, /api/* is proxied via vercel.json rewrite to Render (same-origin)
+  var RENDER_API_URL = '';
 
   var apiBase = isLocal ? '' : RENDER_API_URL.replace(/\/+$/, '');
 

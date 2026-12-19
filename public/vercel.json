@@ -1,6 +1,12 @@
 {
   "cleanUrls": true,
   "trailingSlash": false,
+  "rewrites": [
+    {
+      "source": "/api/(.*)",
+      "destination": "https://dineflow-ll1w.onrender.com/api/$1"
+    }
+  ],
   "headers": [
     {
       "source": "/(.*)",
