@@ -11,6 +11,8 @@
   border-radius: var(--radius-md);
   padding: var(--space-5);
   box-shadow: var(--shadow-sm);
+  min-width: 0;
+  max-width: 100%;
 }
 
 .stat-card {
@@ -198,6 +200,8 @@ textarea:focus {
 /* Tables & Empty States */
 .table-responsive {
   overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  max-width: 100%;
 }
 
 .data-table {
@@ -433,6 +437,8 @@ textarea:focus {
   display: flex;
   justify-content: space-between;
   align-items: center;
+  gap: 10px;
+  flex-wrap: wrap;
   margin-bottom: var(--space-4);
   padding-bottom: var(--space-3);
   border-bottom: 1px solid var(--border);
@@ -503,4 +509,79 @@ textarea:focus {
   border-top: 1px dashed var(--border-strong);
   font-size: 0.85rem;
   color: var(--text-secondary);
+}
+
+@media (max-width: 640px) {
+  .card {
+    padding: var(--space-4);
+  }
+
+  .stat-card {
+    padding: 12px;
+  }
+
+  .stat-value {
+    font-size: 1.28rem;
+  }
+
+  input[type="text"],
+  input[type="password"],
+  input[type="number"],
+  input[type="date"],
+  input[type="datetime-local"],
+  input[type="email"],
+  select,
+  textarea {
+    font-size: 16px;
+  }
+
+  .filter-bar {
+    width: 100%;
+  }
+
+  .filter-bar input,
+  .filter-bar select,
+  .inline-form .form-group {
+    width: 100%;
+    min-width: 0;
+  }
+
+  .data-table th,
+  .data-table td {
+    padding: 8px 9px;
+    font-size: 0.82rem;
+  }
+
+  .tables-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 10px;
+  }
+
+  .table-card {
+    padding: 11px;
+  }
+
+  .modal-backdrop {
+    padding: 10px;
+  }
+
+  .modal-box {
+    padding: var(--space-4);
+    max-height: 92vh;
+  }
+
+  .invoice-sheet {
+    padding: 14px;
+  }
+
+  .invoice-totals {
+    max-width: 100%;
+  }
+
+  .toast-container {
+    left: 12px;
+    right: 12px;
+    bottom: 12px;
+    max-width: none;
+  }
 }
