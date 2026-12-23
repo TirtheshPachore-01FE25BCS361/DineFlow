@@ -1,4 +1,4 @@
-﻿<!DOCTYPE html>
+<!DOCTYPE html>
 <!--
   File: views/admin.html
   Purpose: Admin Dashboard HTML view (protected by requirePageRole('admin')).
@@ -28,6 +28,7 @@
       <nav class="sidebar-nav" aria-label="Admin navigation">
         <button type="button" class="nav-btn active" data-tab="overview">Overview</button>
         <button type="button" class="nav-btn" data-tab="staff">Staff Management</button>
+        <button type="button" class="nav-btn" data-tab="waiter-attendance">Waiter In/Out</button>
         <button type="button" class="nav-btn" data-tab="categories">Categories</button>
         <button type="button" class="nav-btn" data-tab="menu">Menu Items</button>
         <button type="button" class="nav-btn" data-tab="tables">Areas &amp; Tables</button>
@@ -134,6 +135,73 @@
               <button type="button" id="pw-cancel-btn" class="btn btn-secondary">Cancel</button>
             </div>
           </form>
+        </div>
+      </section>
+
+      <!-- TAB 2B: WAITER IN / OUT ATTENDANCE -->
+      <section id="tab-waiter-attendance" class="tab-panel hidden">
+        <div class="stats-grid mb-16">
+          <div class="stat-card"><div class="stat-label">On Duty Now</div><div id="att-stat-onduty" class="stat-value">0</div></div>
+          <div class="stat-card"><div class="stat-label">Shifts Today</div><div id="att-stat-today" class="stat-value">0</div></div>
+          <div class="stat-card"><div class="stat-label">Completed Shifts</div><div id="att-stat-completed" class="stat-value">0</div></div>
+          <div class="stat-card"><div class="stat-label">Total Shift Logs</div><div id="att-stat-total" class="stat-value">0</div></div>
+        </div>
+
+        <div class="grid-sidebar-form">
+          <div class="card">
+            <h2 id="att-form-title">Record Waiter In / Out</h2>
+            <p class="subtitle">Track waiter shift check-in and check-out times stored in MongoDB.</p>
+
+            <form id="attendance-form" novalidate>
+              <input type="hidden" id="att-id" value="">
+              <div class="form-group">
+                <label for="att-waiter-id">Select Waiter</label>
+                <select id="att-waiter-id" required>
+                  <option value="">Select waiter</option>
+                </select>
+              </div>
+              <div class="form-group">
+                <label for="att-in-time">In Time</label>
+                <input type="datetime-local" id="att-in-time" required>
+              </div>
+              <div class="form-group">
+                <label for="att-out-time">Out Time (Optional)</label>
+                <input type="datetime-local" id="att-out-time">
+              </div>
+              <div class="form-group">
+                <label for="att-notes">Shift Notes</label>
+                <input type="text" id="att-notes" placeholder="e.g. Morning shift, Floor 1">
+              </div>
+              <div class="btn-row">
+                <button type="submit" id="att-submit-btn" class="btn btn-primary">Mark In Time</button>
+                <button type="button" id="att-cancel-btn" class="btn btn-secondary hidden">Cancel</button>
+              </div>
+            </form>
+          </div>
+
+          <div class="card">
+            <div class="section-header">
+              <div>
+                <h2>Waiter In / Out Details</h2>
+                <p class="subtitle">Live waiter shift logs from MongoDB (waiter_attendances).</p>
+              </div>
+              <div class="filter-bar">
+                <input type="date" id="att-filter-date">
+                <select id="att-filter-waiter"><option value="">All Waiters</option></select>
+                <button type="button" id="att-filter-btn" class="btn btn-primary btn-sm">Apply</button>
+                <button type="button" id="att-clear-btn" class="btn btn-secondary btn-sm">Clear</button>
+                <button type="button" id="refresh-att-btn" class="btn btn-secondary btn-sm">Refresh</button>
+              </div>
+            </div>
+            <div class="table-responsive">
+              <table class="data-table">
+                <thead>
+                  <tr><th>ID</th><th>Waiter</th><th>Date</th><th>In Time</th><th>Out Time</th><th>Duration</th><th>Status</th><th>Notes</th><th>Actions</th></tr>
+                </thead>
+                <tbody id="attendance-table-body"></tbody>
+              </table>
+            </div>
+          </div>
         </div>
       </section>
 

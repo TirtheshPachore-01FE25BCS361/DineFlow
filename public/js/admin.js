@@ -13,12 +13,14 @@ var menuRecords = [];
 var areaRecords = [];
 var tableRecords = [];
 var orderRecords = [];
+var attendanceRecords = [];
 
 DineFlow.bindLogout('logout-btn');
 DineFlow.initNavigation(function (tab) {
   DineFlow.hideAlert(alertBox);
   if (tab === 'overview') loadOverview();
   if (tab === 'staff') loadStaffList();
+  if (tab === 'waiter-attendance') { resetAttendanceForm(); loadWaiterAttendance(); }
   if (tab === 'categories') loadCategories();
   if (tab === 'menu') { loadCategories(); loadMenuItems(); }
   if (tab === 'tables') { loadAreas(); loadTables(); }
@@ -1022,6 +1024,237 @@ document.getElementById('settings-form').addEventListener('submit', function (ev
     }
   );
 });
+
+// -----------------------------------------------------------------------------
+// 2B. WAITER IN / OUT ATTENDANCE MANAGEMENT
+// -----------------------------------------------------------------------------
+var attendanceForm = document.getElementById('attendance-form');
+var attIdInput = document.getElementById('att-id');
+var attWaiterSelect = document.getElementById('att-waiter-id');
+var attInTimeInput = document.getElementById('att-in-time');
+var attOutTimeInput = document.getElementById('att-out-time');
+var attNotesInput = document.getElementById('att-notes');
+var attFormTitle = document.getElementById('att-form-title');
+var attSubmitBtn = document.getElementById('att-submit-btn');
+var attCancelBtn = document.getElementById('att-cancel-btn');
+var attFilterDate = document.getElementById('att-filter-date');
+var attFilterWaiter = document.getElementById('att-filter-waiter');
+var attendanceTableBody = document.getElementById('attendance-table-body');
+
+function toLocalDateTimeInputValue(dateObj) {
+  var d = dateObj ? new Date(dateObj) : new Date();
+  if (isNaN(d.getTime())) return '';
+  var y = d.getFullYear();
+  var m = String(d.getMonth() + 1).padStart(2, '0');
+  var day = String(d.getDate()).padStart(2, '0');
+  var hh = String(d.getHours()).padStart(2, '0');
+  var mm = String(d.getMinutes()).padStart(2, '0');
+  return y + '-' + m + '-' + day + 'T' + hh + ':' + mm;
+}
+
+function resetAttendanceForm() {
+  attIdInput.value = '';
+  attendanceForm.reset();
+  attInTimeInput.value = toLocalDateTimeInputValue(new Date());
+  attOutTimeInput.value = '';
+  attFormTitle.textContent = 'Record Waiter In / Out';
+  attSubmitBtn.textContent = 'Mark In Time';
+  attCancelBtn.classList.add('hidden');
+}
+
+function loadWaiterAttendance() {
+  var params = [];
+  if (attFilterDate.value) params.push('date=' + encodeURIComponent(attFilterDate.value));
+  if (attFilterWaiter.value) params.push('waiterId=' + encodeURIComponent(attFilterWaiter.value));
+  var url = '/api/admin/waiter-attendance' + (params.length ? '?' + params.join('&') : '');
+
+  attendanceTableBody.innerHTML = '<tr><td colspan="9" class="text-muted">Loading waiter shift logs...</td></tr>';
+  DineFlow.api(url, null, function (err, res) {
+    if (err || !res.success) {
+      DineFlow.notify(alertBox, err || res.message, 'error');
+      return;
+    }
+
+    var data = res.data || {};
+    var summary = data.summary || {};
+    document.getElementById('att-stat-onduty').textContent = summary.onDutyCount || 0;
+    document.getElementById('att-stat-today').textContent = summary.todayCount || 0;
+    document.getElementById('att-stat-completed').textContent = summary.completedCount || 0;
+    document.getElementById('att-stat-total').textContent = summary.totalLogs || 0;
+
+    var waiters = data.waiters || [];
+    var prevSelected = attWaiterSelect.value;
+    var prevFilter = attFilterWaiter.value;
+
+    var waiterOpts = waiters.length === 0
+      ? '<option value="">No waiter accounts found (create in Staff Management)</option>'
+      : '<option value="">Select waiter</option>';
+    var filterOpts = '<option value="">All Waiters</option>';
+    for (var wIdx = 0; wIdx < waiters.length; wIdx++) {
+      var w = waiters[wIdx];
+      var label = DineFlow.escapeHtml(w.name) + ' (@' + DineFlow.escapeHtml(w.username) + ')' + (w.is_active ? '' : ' [Inactive]');
+      waiterOpts += '<option value="' + w.id + '">' + label + '</option>';
+      filterOpts += '<option value="' + w.id + '">' + DineFlow.escapeHtml(w.name) + '</option>';
+    }
+    attWaiterSelect.innerHTML = waiterOpts;
+    attFilterWaiter.innerHTML = filterOpts;
+    if (prevSelected) attWaiterSelect.value = prevSelected;
+    if (prevFilter) attFilterWaiter.value = prevFilter;
+
+    attendanceRecords = data.records || [];
+    if (attendanceRecords.length === 0) {
+      attendanceTableBody.innerHTML = DineFlow.emptyTableRow(
+        9,
+        'No waiter in/out logs recorded yet.',
+        'Select a waiter on the left to mark their shift In Time.'
+      );
+      return;
+    }
+
+    var html = '';
+    for (var i = 0; i < attendanceRecords.length; i++) {
+      var r = attendanceRecords[i];
+      var badge = r.status === 'on_duty'
+        ? '<span class="badge badge-active">On Duty</span>'
+        : '<span class="badge badge-info">Completed</span>';
+      var markOutBtn = r.status === 'on_duty'
+        ? '<button type="button" class="btn btn-success btn-sm" onclick="markWaiterOut(' + r.id + ')">Mark Out</button>'
+        : '';
+
+      html +=
+        '<tr>' +
+        '<td>#' + r.id + '</td>' +
+        '<td><strong>' + DineFlow.escapeHtml(r.waiter_name) + '</strong><div class="text-muted">@' + DineFlow.escapeHtml(r.waiter_username) + '</div></td>' +
+        '<td>' + DineFlow.escapeHtml(r.shift_date) + '</td>' +
+        '<td>' + DineFlow.formatDateTime(r.in_time) + '</td>' +
+        '<td>' + (r.out_time ? DineFlow.formatDateTime(r.out_time) : '<span class="text-muted">Still on duty</span>') + '</td>' +
+        '<td>' + DineFlow.escapeHtml(r.duration_label) + '</td>' +
+        '<td>' + badge + '</td>' +
+        '<td>' + DineFlow.escapeHtml(r.notes || '-') + '</td>' +
+        '<td><div class="btn-row">' +
+        markOutBtn +
+        '<button type="button" class="btn btn-secondary btn-sm" onclick="startEditAttendance(' + r.id + ')">Edit</button>' +
+        '<button type="button" class="btn btn-danger btn-sm" onclick="deleteAttendance(' + r.id + ')">Delete</button>' +
+        '</div></td>' +
+        '</tr>';
+    }
+    attendanceTableBody.innerHTML = html;
+  });
+}
+
+function markWaiterOut(id) {
+  DineFlow.confirmAction(
+    'Mark Waiter Out',
+    'Record current time as Out Time for shift log #' + id + '?',
+    function () {
+      DineFlow.api(
+        '/api/admin/waiter-attendance/' + id + '/clock-out',
+        {
+          method: 'PATCH',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ out_time: new Date().toISOString() })
+        },
+        function (err, res) {
+          if (err || !res.success) {
+            DineFlow.notify(alertBox, err || res.message, 'error');
+            return;
+          }
+          DineFlow.notify(alertBox, res.message, 'success');
+          loadWaiterAttendance();
+        }
+      );
+    }
+  );
+}
+
+function startEditAttendance(id) {
+  for (var i = 0; i < attendanceRecords.length; i++) {
+    if (attendanceRecords[i].id === id) {
+      var r = attendanceRecords[i];
+      attIdInput.value = r.id;
+      attWaiterSelect.value = String(r.waiter_id);
+      attInTimeInput.value = toLocalDateTimeInputValue(r.in_time);
+      attOutTimeInput.value = r.out_time ? toLocalDateTimeInputValue(r.out_time) : '';
+      attNotesInput.value = r.notes || '';
+      attFormTitle.textContent = 'Edit Shift Log #' + r.id;
+      attSubmitBtn.textContent = 'Save Shift Log';
+      attCancelBtn.classList.remove('hidden');
+      DineFlow.hideAlert(alertBox);
+      break;
+    }
+  }
+}
+
+function deleteAttendance(id) {
+  DineFlow.confirmAction(
+    'Delete Shift Log',
+    'Delete waiter shift log #' + id + ' permanently?',
+    function () {
+      DineFlow.api('/api/admin/waiter-attendance/' + id, { method: 'DELETE' }, function (err, res) {
+        if (err || !res.success) {
+          DineFlow.notify(alertBox, err || res.message, 'error');
+          return;
+        }
+        DineFlow.notify(alertBox, res.message, 'success');
+        if (Number(attIdInput.value) === id) resetAttendanceForm();
+        loadWaiterAttendance();
+      });
+    }
+  );
+}
+
+attendanceForm.addEventListener('submit', function (event) {
+  event.preventDefault();
+  DineFlow.hideAlert(alertBox);
+
+  var id = attIdInput.value;
+  var waiterId = attWaiterSelect.value;
+  var inVal = attInTimeInput.value;
+  var outVal = attOutTimeInput.value;
+  var notes = attNotesInput.value.trim();
+
+  if (!waiterId || !inVal) {
+    DineFlow.notify(alertBox, 'Please select a waiter and enter In Time.', 'error');
+    return;
+  }
+
+  var payload = {
+    waiter_id: Number(waiterId),
+    in_time: new Date(inVal).toISOString(),
+    out_time: outVal ? new Date(outVal).toISOString() : '',
+    notes: notes
+  };
+
+  var url = id ? '/api/admin/waiter-attendance/' + id : '/api/admin/waiter-attendance';
+  var method = id ? 'PUT' : 'POST';
+
+  DineFlow.api(
+    url,
+    {
+      method: method,
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    },
+    function (err, res) {
+      if (err || !res.success) {
+        DineFlow.notify(alertBox, err || res.message, 'error');
+        return;
+      }
+      DineFlow.notify(alertBox, res.message, 'success');
+      resetAttendanceForm();
+      loadWaiterAttendance();
+    }
+  );
+});
+
+attCancelBtn.addEventListener('click', resetAttendanceForm);
+document.getElementById('att-filter-btn').addEventListener('click', loadWaiterAttendance);
+document.getElementById('att-clear-btn').addEventListener('click', function () {
+  attFilterDate.value = '';
+  attFilterWaiter.value = '';
+  loadWaiterAttendance();
+});
+document.getElementById('refresh-att-btn').addEventListener('click', loadWaiterAttendance);
 
 // Initial load
 loadOverview();

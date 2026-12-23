@@ -142,6 +142,18 @@ var settingSchema = new mongoose.Schema({
   invoiceFooter: { type: String, default: 'Thank you for dining with us!' }
 });
 
+var waiterAttendanceSchema = new mongoose.Schema({
+  id: { type: Number, required: true, unique: true, index: true },
+  waiter_id: { type: Number, required: true, index: true },
+  shift_date: { type: String, required: true, index: true },
+  in_time: { type: Date, required: true },
+  out_time: { type: Date, default: null },
+  status: { type: String, enum: ['on_duty', 'completed'], default: 'on_duty' },
+  notes: { type: String, default: null },
+  recorded_by: { type: Number, required: true },
+  created_at: { type: Date, default: Date.now }
+});
+
 module.exports = {
   Counter: Counter,
   getNextId: getNextId,
@@ -156,5 +168,6 @@ module.exports = {
   Bill: mongoose.model('Bill', billSchema),
   Payment: mongoose.model('Payment', paymentSchema),
   Session: mongoose.model('Session', sessionSchema),
-  RestaurantSetting: mongoose.model('RestaurantSetting', settingSchema)
+  RestaurantSetting: mongoose.model('RestaurantSetting', settingSchema),
+  WaiterAttendance: mongoose.model('WaiterAttendance', waiterAttendanceSchema)
 };

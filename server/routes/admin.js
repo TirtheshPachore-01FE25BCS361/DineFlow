@@ -28,6 +28,22 @@ function isSameLocalMonth(d, ref) {
   return d.getFullYear() === ref.getFullYear() && d.getMonth() === ref.getMonth();
 }
 
+function formatDateKey(d) {
+  var y = d.getFullYear();
+  var m = String(d.getMonth() + 1).padStart(2, '0');
+  var day = String(d.getDate()).padStart(2, '0');
+  return y + '-' + m + '-' + day;
+}
+
+function formatDurationLabel(inDate, outDate) {
+  if (!inDate || !outDate) return 'Active Shift';
+  var diffMs = Math.max(0, new Date(outDate).getTime() - new Date(inDate).getTime());
+  var totalMins = Math.round(diffMs / 60000);
+  var hrs = Math.floor(totalMins / 60);
+  var mins = totalMins % 60;
+  return hrs > 0 ? (hrs + 'h ' + mins + 'm') : (mins + 'm');
+}
+
 function calcOrderSummary(items) {
   var totalItems = 0;
   var subtotal = 0;
@@ -326,6 +342,251 @@ router.delete('/staff/:id', async function (req, res) {
   } catch (err) {
     console.error('Error deleting staff account:', err.message);
     res.status(500).json({ success: false, message: 'Failed to delete staff account.' });
+  }
+});
+
+// 2B. WAITER IN/OUT ATTENDANCE MANAGEMENT
+router.get('/waiter-attendance', async function (req, res) {
+  try {
+    var filterDate = req.query.date ? String(req.query.date).trim() : '';
+    var filterWaiterId = req.query.waiterId ? Number(req.query.waiterId) : null;
+
+    var waiters = await models.User.find({ role: 'waiter' })
+      .sort({ id: 1 })
+      .select('id name username role is_active -_id')
+      .lean();
+    var allUsers = await models.User.find().select('id name username role is_active -_id').lean();
+    var userMap = {};
+    allUsers.forEach(function (u) { userMap[u.id] = u; });
+
+    var query = {};
+    if (filterDate) query.shift_date = filterDate;
+    if (filterWaiterId) query.waiter_id = filterWaiterId;
+
+    var allDocs = await models.WaiterAttendance.find().lean();
+    var todayKey = formatDateKey(new Date());
+    var onDutyCount = 0;
+    var completedCount = 0;
+    var todayCount = 0;
+    allDocs.forEach(function (doc) {
+      if (doc.status === 'on_duty') onDutyCount += 1;
+      if (doc.status === 'completed') completedCount += 1;
+      if (doc.shift_date === todayKey) todayCount += 1;
+    });
+
+    var docs = await models.WaiterAttendance.find(query).sort({ in_time: -1, id: -1 }).lean();
+    var records = docs.map(function (doc) {
+      var w = userMap[doc.waiter_id] || {};
+      var durationMins = doc.out_time
+        ? Math.max(0, Math.round((new Date(doc.out_time).getTime() - new Date(doc.in_time).getTime()) / 60000))
+        : null;
+      return {
+        id: doc.id,
+        waiter_id: doc.waiter_id,
+        waiter_name: w.name || ('Waiter #' + doc.waiter_id),
+        waiter_username: w.username || '-',
+        waiter_active: w.is_active !== undefined ? Boolean(w.is_active) : false,
+        shift_date: doc.shift_date,
+        in_time: doc.in_time,
+        out_time: doc.out_time || null,
+        duration_minutes: durationMins,
+        duration_label: formatDurationLabel(doc.in_time, doc.out_time),
+        status: doc.status,
+        notes: doc.notes || ''
+      };
+    });
+
+    res.status(200).json({
+      success: true,
+      data: {
+        records: records,
+        waiters: waiters,
+        summary: {
+          totalLogs: allDocs.length,
+          onDutyCount: onDutyCount,
+          completedCount: completedCount,
+          todayCount: todayCount
+        }
+      }
+    });
+  } catch (err) {
+    console.error('Error loading waiter attendance:', err.message);
+    res.status(500).json({ success: false, message: 'Failed to load waiter in/out logs.' });
+  }
+});
+
+router.post('/waiter-attendance', async function (req, res) {
+  try {
+    var waiterId = Number(req.body.waiter_id);
+    var inTimeRaw = req.body.in_time ? String(req.body.in_time).trim() : '';
+    var outTimeRaw = req.body.out_time ? String(req.body.out_time).trim() : '';
+    var notes = helpers.cleanString(req.body.notes, 200) || null;
+
+    if (!waiterId) {
+      return res.status(400).json({ success: false, message: 'Please select a waiter.' });
+    }
+
+    var waiter = await models.User.findOne({ id: waiterId, role: 'waiter' }).lean();
+    if (!waiter) {
+      return res.status(404).json({ success: false, message: 'Selected waiter account not found.' });
+    }
+
+    var inDate = inTimeRaw ? new Date(inTimeRaw) : new Date();
+    if (isNaN(inDate.getTime())) {
+      return res.status(400).json({ success: false, message: 'Invalid In Time value.' });
+    }
+
+    var outDate = null;
+    if (outTimeRaw) {
+      outDate = new Date(outTimeRaw);
+      if (isNaN(outDate.getTime())) {
+        return res.status(400).json({ success: false, message: 'Invalid Out Time value.' });
+      }
+      if (outDate.getTime() < inDate.getTime()) {
+        return res.status(400).json({ success: false, message: 'Out Time cannot be earlier than In Time.' });
+      }
+    } else {
+      var openShift = await models.WaiterAttendance.findOne({
+        waiter_id: waiterId,
+        status: 'on_duty'
+      }).lean();
+      if (openShift) {
+        return res.status(409).json({
+          success: false,
+          message: waiter.name + ' is already marked On Duty (Log #' + openShift.id + '). Mark Out Time first.'
+        });
+      }
+    }
+
+    var attId = await models.getNextId('attendance_id');
+    var status = outDate ? 'completed' : 'on_duty';
+    await models.WaiterAttendance.create({
+      id: attId,
+      waiter_id: waiterId,
+      shift_date: formatDateKey(inDate),
+      in_time: inDate,
+      out_time: outDate,
+      status: status,
+      notes: notes,
+      recorded_by: req.currentUser.id
+    });
+
+    res.status(201).json({
+      success: true,
+      message: outDate
+        ? 'Waiter shift log #' + attId + ' saved.'
+        : waiter.name + ' marked In (Log #' + attId + ').',
+      data: { id: attId }
+    });
+  } catch (err) {
+    console.error('Error recording waiter attendance:', err.message);
+    res.status(500).json({ success: false, message: 'Failed to record waiter in/out time.' });
+  }
+});
+
+router.patch('/waiter-attendance/:id/clock-out', async function (req, res) {
+  try {
+    var attId = Number(req.params.id);
+    var outTimeRaw = req.body.out_time ? String(req.body.out_time).trim() : '';
+    if (!attId) {
+      return res.status(400).json({ success: false, message: 'Valid attendance log ID is required.' });
+    }
+
+    var doc = await models.WaiterAttendance.findOne({ id: attId });
+    if (!doc) {
+      return res.status(404).json({ success: false, message: 'Attendance log not found.' });
+    }
+
+    var outDate = outTimeRaw ? new Date(outTimeRaw) : new Date();
+    if (isNaN(outDate.getTime())) {
+      return res.status(400).json({ success: false, message: 'Invalid Out Time value.' });
+    }
+    if (outDate.getTime() < new Date(doc.in_time).getTime()) {
+      return res.status(400).json({ success: false, message: 'Out Time cannot be earlier than In Time.' });
+    }
+
+    doc.out_time = outDate;
+    doc.status = 'completed';
+    await doc.save();
+
+    res.status(200).json({
+      success: true,
+      message: 'Out Time recorded for log #' + attId + '.'
+    });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Failed to record Out Time.' });
+  }
+});
+
+router.put('/waiter-attendance/:id', async function (req, res) {
+  try {
+    var attId = Number(req.params.id);
+    var waiterId = Number(req.body.waiter_id);
+    var inTimeRaw = req.body.in_time ? String(req.body.in_time).trim() : '';
+    var outTimeRaw = req.body.out_time ? String(req.body.out_time).trim() : '';
+    var notes = helpers.cleanString(req.body.notes, 200) || null;
+
+    if (!attId || !waiterId || !inTimeRaw) {
+      return res.status(400).json({ success: false, message: 'Valid log ID, waiter, and In Time are required.' });
+    }
+
+    var waiter = await models.User.findOne({ id: waiterId, role: 'waiter' }).lean();
+    if (!waiter) {
+      return res.status(404).json({ success: false, message: 'Selected waiter account not found.' });
+    }
+
+    var inDate = new Date(inTimeRaw);
+    if (isNaN(inDate.getTime())) {
+      return res.status(400).json({ success: false, message: 'Invalid In Time value.' });
+    }
+
+    var outDate = null;
+    if (outTimeRaw) {
+      outDate = new Date(outTimeRaw);
+      if (isNaN(outDate.getTime()) || outDate.getTime() < inDate.getTime()) {
+        return res.status(400).json({ success: false, message: 'Out Time must be valid and after In Time.' });
+      }
+    }
+
+    var status = outDate ? 'completed' : 'on_duty';
+    var upd = await models.WaiterAttendance.updateOne(
+      { id: attId },
+      {
+        $set: {
+          waiter_id: waiterId,
+          shift_date: formatDateKey(inDate),
+          in_time: inDate,
+          out_time: outDate,
+          status: status,
+          notes: notes
+        }
+      }
+    );
+    if (upd.matchedCount === 0) {
+      return res.status(404).json({ success: false, message: 'Attendance log not found.' });
+    }
+
+    res.status(200).json({ success: true, message: 'Waiter shift log #' + attId + ' updated.' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Failed to update waiter shift log.' });
+  }
+});
+
+router.delete('/waiter-attendance/:id', async function (req, res) {
+  try {
+    var attId = Number(req.params.id);
+    if (!attId) {
+      return res.status(400).json({ success: false, message: 'Valid attendance log ID is required.' });
+    }
+
+    var del = await models.WaiterAttendance.deleteOne({ id: attId });
+    if (del.deletedCount === 0) {
+      return res.status(404).json({ success: false, message: 'Attendance log not found.' });
+    }
+
+    res.status(200).json({ success: true, message: 'Waiter shift log #' + attId + ' deleted.' });
+  } catch (err) {
+    res.status(500).json({ success: false, message: 'Failed to delete waiter shift log.' });
   }
 });
 
