@@ -1,15 +1,56 @@
-# DineFlow — Restaurant Management System
+# DineFlow — Restaurant Operations Management System
 
-A full-stack Restaurant Management System built for **KLE Technological University (2026–27)** and configured for cloud deployment on **Vercel** (Frontend), **Render** (Backend Express API), and **MongoDB Atlas** (Database).
+A full-stack Restaurant Operations Management System (Team 10 — KLE Technological University, 2026–27) deployed on **Vercel** (Frontend), **Render** (Backend Express API), and **MongoDB Atlas** (Cloud Database).
 
 ---
 
-## Technology Stack
+## Live Deployment & Access
 
-- **Frontend (Vercel):** HTML5, CSS3 (`main.css`, `components.css`, `print.css`), Vanilla JavaScript (`config.js`, `common.js`, `login.js`, `admin.js`, `waiter.js`, `billing.js`, `management.js`), `vercel.json` (`cleanUrls`)
-- **Backend (Render):** Node.js, Express.js, `cors`, `body-parser`, `mongoose`, `bcryptjs`, `dotenv`
-- **Database (MongoDB Atlas):** Cloud MongoDB via Mongoose ODM (12 collections with embedded order line items, TTL sessions, and MongoDB-persisted restaurant settings)
-- **Authentication:** MongoDB-persisted 8-hour sessions (supports both `Authorization: Bearer <token>` for cross-origin Vercel→Render requests and `HttpOnly` cookies), login rate limiting, and role middleware
+- **Live Application (Vercel):** https://dineflow-desk.vercel.app
+- **Backend API Health Check (Render):** https://dineflow-ll1w.onrender.com/api/health
+
+### Login Credentials (Admin / Demo Access)
+| Role | Username | Password | Workspace |
+|---|---|---|---|
+| **Admin** | `admin` | `admin@123` | `/admin` (Full access + Staff, Menu, Tables, Orders, Reservations, Waiter In/Out Attendance, Settings) |
+
+> Sign in at `/` with `admin` / `admin@123`. Waiter (`/waiter`), Billing (`/billing`), and Management (`/management`) accounts can be created or updated from **Admin → Staff Management**.
+
+---
+
+## Project Description & Features
+
+DineFlow digitizes end-to-end restaurant dine-in operations across four role-isolated dashboards:
+
+1. **Admin Workspace (`/admin`)**
+   - Live KPI overview (Employees, Categories, Menu Items, Dining Tables).
+   - **Staff Management:** Create, edit, reset passwords, activate/deactivate, and delete staff accounts.
+   - **Waiter In/Out Attendance:** Record waiter In Time, Clock Out, Edit shifts, and persist attendance logs in MongoDB (`waiter_attendances`).
+   - **Menu & Category Management:** Searchable 145-item pure-veg menu across 14 categories with pricing and availability toggles.
+   - **Areas & Tables:** Manage dining zones and table capacities.
+   - **Orders, Reservations & Restaurant Settings:** View/manage orders, create and update table reservations, and configure GST % & invoice settings.
+
+2. **Waiter Workspace (`/waiter`)**
+   - Visual table-status grid (`Available` / `Occupied`).
+   - Quick menu search and live order draft builder (quantities + item notes) sent directly to the kitchen.
+   - Active Kitchen Order Tracking (`Sent → Preparing → Served`).
+
+3. **Billing Workspace (`/billing`)**
+   - Live tax (GST %) and discount % calculator with preview totals.
+   - Bill generation (`INV-...`), Cash / Card / UPI payment settlement, and A4 / 80mm thermal receipt print modal.
+   - Bills History and Payments History logs.
+
+4. **Management Workspace (`/management`)**
+   - Real-time revenue KPIs, table occupancy view, order filtering, reservation lifecycle management, and payment-method sales breakdown.
+
+---
+
+## Technology Stack & Dependencies
+
+- **Frontend:** HTML5, CSS3 (`main.css`, `components.css`, `print.css`), Vanilla JavaScript (`ES6+`), hosted on Vercel (`cleanUrls`).
+- **Backend (`server/`):** Node.js (`>= 18.0.0`), Express.js (`^4.21.2`), Mongoose (`^8.9.5`), `bcryptjs` (`^2.4.3`), `cors` (`^2.8.5`), `body-parser` (`^2.4.0`), `dotenv` (`^16.4.7`).
+- **Database:** MongoDB Atlas (`dineflow`, 13 collections including `waiter_attendances` and TTL `sessions`).
+- **Testing:** Automated Selenium WebDriver E2E test suite (`tests/test_dineflow_selenium.py`).
 
 ---
 
@@ -19,7 +60,7 @@ A full-stack Restaurant Management System built for **KLE Technological Universi
 dineflow/
 ├── README.md
 ├── render.yaml                  # Render Web Service blueprint (rootDir: server)
-├── public/                      # Deploy this folder to Vercel (static frontend)
+├── public/                      # Static frontend (deployed to Vercel)
 │   ├── vercel.json              # cleanUrls (/admin, /waiter, /billing, /management)
 │   ├── index.html               # Staff Login
 │   ├── admin.html
@@ -28,56 +69,61 @@ dineflow/
 │   ├── management.html
 │   ├── css/
 │   └── js/
-│       ├── config.js            # Sets Render API URL + Bearer token helpers
+│       ├── config.js            # Render API URL + Bearer token helpers
 │       ├── common.js
 │       ├── login.js
 │       ├── admin.js
 │       ├── waiter.js
 │       ├── billing.js
 │       └── management.js
-└── server/                      # Deploy this folder to Render (Node.js API)
-    ├── config/db.js             # Mongoose connection + initial Admin seed
-    ├── models/index.js          # Mongoose schemas & auto-increment Counters
-    ├── middleware/auth.js       # MongoDB TTL sessions + Bearer/Cookie + RBAC
-    ├── routes/                  # auth, admin, waiter, billing, management
-    ├── utils/helpers.js         # Billing math & MongoDB settings helpers
-    ├── .env.example
-    ├── package.json
-    └── server.js
+├── server/                      # Express + Mongoose API (deployed to Render)
+│   ├── config/db.js             # MongoDB connection + initial Admin seed
+│   ├── models/index.js          # Mongoose schemas & auto-increment Counters
+│   ├── middleware/auth.js       # MongoDB TTL sessions + Bearer/Cookie + RBAC
+│   ├── routes/                  # auth, admin, waiter, billing, management
+│   ├── utils/helpers.js
+│   ├── .env.example
+│   ├── package.json
+│   └── server.js
+├── database/                    # SQL reference schema & seed scripts
+├── docs/                        # ER diagrams, API docs, architecture & viva notes
+└── tests/                       # Selenium E2E test script
 ```
 
 ---
 
-## Cloud Deployment Guide (MongoDB Atlas + Render + Vercel)
+## Installation & Setup (Run Locally)
 
-### 1. MongoDB Atlas Setup
-1. Create a free cluster on [MongoDB Atlas](https://www.mongodb.com/atlas).
-2. Create a database user and allow network access (`0.0.0.0/0` for Render).
-3. Copy your connection string (`mongodb+srv://<user>:<password>@<cluster>.mongodb.net/dineflow?retryWrites=true&w=majority`).
+### Prerequisites
+- **Node.js** `>= 18.0.0` and **npm**
+- A **MongoDB Atlas** or local MongoDB connection string
 
-### 2. Backend Deployment on Render
-1. Push `dineflow` to GitHub and create a **Web Service** on Render (or use `render.yaml` Blueprint).
-2. Set **Root Directory** to `server`, **Build Command** to `npm install`, **Start Command** to `npm start`.
-3. Add Environment Variables:
-   - `NODE_ENV=production`
-   - `MONGODB_URI=<your MongoDB Atlas URI>`
-   - `CORS_ORIGIN=https://<your-vercel-app>.vercel.app`
-4. Verify `https://<your-render-service>.onrender.com/api/health` returns `"database": "connected", "engine": "mongodb"`.
-
-### 3. Frontend Deployment on Vercel
-1. Update `RENDER_API_URL` in [public/js/config.js](./public/js/config.js) to your Render URL (`https://<your-render-service>.onrender.com`).
-2. Import the repository on Vercel and set **Root Directory** to `public` (Framework Preset: **Other**).
-3. Deploy and sign in with the auto-seeded Administrator account (`admin` / `admin123`), then change the password and create Waiter, Billing, and Manager accounts in **Staff Management**.
+### Steps
+1. Open the `server` directory:
+   ```bash
+   cd dineflow/server
+   ```
+2. Install required backend dependencies:
+   ```bash
+   npm install
+   ```
+3. Create `.env` inside `dineflow/server/` (based on `server/.env.example`):
+   ```env
+   PORT=5000
+   NODE_ENV=development
+   MONGODB_URI=mongodb+srv://<username>:<password>@<cluster>.mongodb.net/dineflow?retryWrites=true&w=majority
+   CORS_ORIGIN=http://localhost:5000
+   ```
+4. Start the server:
+   ```bash
+   npm start
+   ```
+5. Open `http://localhost:5000/` in your browser and log in with `admin` / `admin@123`.
 
 ---
 
-## Local Development
+## Cloud Deployment Summary (MongoDB Atlas + Render + Vercel)
 
-1. Set `MONGODB_URI` in `server/.env` (see `server/.env.example`).
-2. Install dependencies and start the server:
-   ```powershell
-   cd "c:\Users\tirth\Desktop\New folder\dineflow\server"
-   npm.cmd install
-   npm.cmd start
-   ```
-3. Open `http://localhost:5000/` (`config.js` automatically uses same-origin `''` on `localhost`).
+1. **MongoDB Atlas:** Create cluster, database user, and allow network access (`0.0.0.0/0` for Render).
+2. **Render (Backend):** Root directory `server`, Build Command `npm install`, Start Command `npm start`, Env Vars `NODE_ENV=production`, `MONGODB_URI`, `CORS_ORIGIN=https://dineflow-desk.vercel.app`.
+3. **Vercel (Frontend):** Root directory `public`, Framework Preset **Other**, `RENDER_API_URL` configured in `public/js/config.js`.
